@@ -56,4 +56,6 @@ jobs:
         env:
           XPHAGE_HOME: ${{ github.workspace }}/xphage-home
           XPHAGE_BIN: ${{ github.workspace }}/xphage-home/bin/xphage
-        run: sh tests/run_tests.sh
+        run: |
+          sh tests/run_tests.sh > test.log 2>&1 || { tail -30 test.log | sed 's/^/::error::/'; exit 1; }
+          cat test.log
