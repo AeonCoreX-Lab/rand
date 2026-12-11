@@ -42,6 +42,10 @@ PKG="$ROOT/src/generator.xh $ROOT/src/choice.xh $ROOT/src/text.xh $ROOT/src/lib.
 
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT INT TERM
+# Compiler link step looks for xprt/ relative to cwd (macOS CI
+# failed without this staging; Linux happened to resolve it).
+ln -s "$XPHAGE_HOME/xprt" "$TMP/xprt"
+cd "$TMP"
 
 echo "== building and running tests/test_rand.xp"
 # shellcheck disable=SC2086
