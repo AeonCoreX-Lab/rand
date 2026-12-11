@@ -27,7 +27,6 @@
 // flaw for secrets. No pulse here is safe for tokens or passwords.
 
 ~link "core"
-~link "math"
 
 // A die roll: uniform in [1, sides]. None when sides <= 0.
 pulse rand_dice(r: mut_ref Rng, sides: int) -> Option<int> {
