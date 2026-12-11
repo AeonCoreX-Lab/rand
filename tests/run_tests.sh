@@ -25,19 +25,19 @@ BIN=$(command -v "$BIN")
 
 if [ -z "${XPHAGE_HOME:-}" ]; then
     for cand in "$(dirname "$BIN")/.." "$(dirname "$BIN")/../.."; do
-        if [ -f "$cand/library/math/math.xh" ]; then
+        if [ -f "$cand/library/core/core.xh" ]; then
             XPHAGE_HOME=$(cd "$cand" && pwd)
             break
         fi
     done
 fi
-[ -n "${XPHAGE_HOME:-}" ] && [ -f "$XPHAGE_HOME/library/math/math.xh" ] || {
+[ -n "${XPHAGE_HOME:-}" ] && [ -f "$XPHAGE_HOME/library/core/core.xh" ] || {
     echo "run_tests: set XPHAGE_HOME to a tree containing library/" >&2
     exit 1
 }
 export XPHAGE_HOME
 L="$XPHAGE_HOME/library"
-STDLIB="$L/core/core.xh $L/string/string.xh $L/math/math.xh"
+STDLIB="$L/core/core.xh $L/string/string.xh"
 PKG="$ROOT/src/generator.xh $ROOT/src/choice.xh $ROOT/src/text.xh $ROOT/src/lib.xh"
 
 TMP=$(mktemp -d)
