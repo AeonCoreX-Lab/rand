@@ -1,0 +1,79 @@
+// rand / choice -- picking, shuffling and sampling (logic layer, .xh)
+//
+// Generic over the element type where the language allows it, so the
+// same pulse works for Vec<str>, Vec<int>, Vec<SomeForge>, ....
+// Nothing here mutates its input: shuffling and sampling return new
+// Vecs (the language's value semantics), the caller's Vec keeps its
+// order.
+
+~link "core"
+~link "math"
+
+// One uniformly chosen element, or None for an empty Vec.
+pulse rand_choice<T>(r: mut_ref Rng, items: ref Vec<T>) -> Option<T> {
+    if items.len() == 0 { return Option.None }
+    return Option.Some(items.get(rng_int(r, 0, items.len() - 1)))
+}
+
+// A shuffled copy (Fisher-Yates, unbiased: each swap index is a
+// uniform rng_int draw). The input Vec is unchanged.
+pulse rand_shuffled<T>(r: mut_ref Rng, items: ref Vec<T>) -> Vec<T> {
+    shadow out: Vec<T> = spawn Vec<T> { }
+    shadow i = 0
+    while i < items.len() {
+        out.push(items.get(i))
+        i += 1
+    }
+    shadow k = out.len() - 1
+    while k > 0 {
+        atom j = rng_int(r, 0, k)
+        atom tmp = out.get(k)
+        out.set(k, out.get(j))
+        out.set(j, tmp)
+        k -= 1
+    }
+    return out
+}
+
+// `count` distinct elements in random order (a shuffled copy,
+// truncated). count <= 0 yields an empty Vec; count larger than the
+// input yields the whole input shuffled -- never duplicates, never
+// a panic.
+pulse rand_sample<T>(r: mut_ref Rng, items: ref Vec<T>, count: int) -> Vec<T> {
+    shadow out: Vec<T> = spawn Vec<T> { }
+    if count <= 0 { return out }
+    atom shuffled = rand_shuffled(r, items)
+    shadow take = count
+    if take > shuffled.len() { take = shuffled.len() }
+    shadow i = 0
+    while i < take {
+        out.push(shuffled.get(i))
+        i += 1
+    }
+    return out
+}
+
+// The index of a weighted choice: weights are non-negative ints and
+// an index is picked with probability proportional to its weight
+// (a zero weight is never picked). None when the Vec is empty or
+// every weight is <= 0.
+pulse rand_weighted_index(r: mut_ref Rng, weights: ref Vec<int>) -> Option<int> {
+    shadow total = 0
+    shadow i = 0
+    while i < weights.len() {
+        if weights.get(i) > 0 { total += weights.get(i) }
+        i += 1
+    }
+    if total <= 0 { return Option.None }
+    shadow roll = rng_int(r, 0, total - 1)
+    shadow j = 0
+    while j < weights.len() {
+        atom w = weights.get(j)
+        if w > 0 {
+            if roll < w { return Option.Some(j) }
+            roll -= w
+        }
+        j += 1
+    }
+    return Option.None
+}

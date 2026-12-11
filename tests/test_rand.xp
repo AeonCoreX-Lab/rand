@@ -1,0 +1,176 @@
+// rand tests -- value-checked, deterministic. Every expectation is
+// either a pinned literal for a fixed seed (regression: the sequence
+// for a seed must never change) or an invariant checked over many
+// draws. Exit code is 0 only when every check passes.
+//
+// Run via tests/run_tests.sh (it bridges the stdlib modules and
+// src/*.xh explicitly, the way XPM stages a consumer build).
+
+~link "rand"
+
+forge Checks {
+    passed: int
+    failed: int
+}
+
+pulse check(c: mut_ref Checks, name: str, ok: bool) {
+    if ok {
+        c.passed += 1
+        beam f"ok   {name}"
+    } else {
+        c.failed += 1
+        beam f"FAIL {name}"
+    }
+}
+
+pulse main() -> int {
+    shadow c: Checks = spawn Checks { passed: 0, failed: 0 }
+
+    // ---- pinned sequences (seed -> values, forever)
+    shadow r = rand_new(42)
+    check(c, "rand_int seed42 sequence",
+        rand_int(r, 1, 6) == 2 && rand_int(r, 1, 6) == 2
+        && rand_int(r, 1, 6) == 1 && rand_int(r, 1, 6) == 1)
+    shadow ru = rand_new(42)
+    check(c, "rand_uuid seed42 pinned",
+        rand_uuid(ru) == "956eeb2f-2632-47bd-83f1-66b233e3ef28")
+    check(c, "rand_uuid seed42 second pinned",
+        rand_uuid(ru) == "529f0f13-5767-4247-94e3-4a0effe11c58")
+    shadow rt = rand_new(7)
+    check(c, "rand_alphanumeric seed7 pinned", rand_alphanumeric(rt, 12) == "7sE7eLYshlb4")
+    check(c, "rand_hex seed7 pinned", rand_hex(rt, 8) == "e068f758")
+    shadow rs = rand_new_from_str("level-3")
+    check(c, "rand_new_from_str pinned",
+        rand_int(rs, 0, 1000000) == 542367 && rand_int(rs, 0, 1000000) == 452369)
+    shadow rc = rand_new(1)
+    check(c, "rand_coin seed1 pinned",
+        rand_coin(rc) == "heads" && rand_coin(rc) == "heads" && rand_coin(rc) == "heads")
+
+    // ---- same seed, same stream; different seed, different stream
+    shadow a = rand_new(123)
+    shadow b = rand_new(123)
+    shadow same = true
+    shadow i = 0
+    while i < 50 {
+        if rand_next_u64(a) != rand_next_u64(b) { same = false }
+        i += 1
+    }
+    check(c, "same seed same stream (50 draws)", same)
+    shadow d = rand_new(124)
+    shadow e = rand_new(123)
+    check(c, "different seed different stream", rand_next_u64(d) != rand_next_u64(e))
+    // rand_* and stdlib rng_* are one stream on one Rng.
+    shadow mixed = rand_new(42)
+    shadow plain: Rng = rng_new(42u64)
+    check(c, "rand_int matches rng_int on same seed",
+        rand_int(mixed, 1, 100) == rng_int(plain, 1, 100))
+
+    // ---- ranges and invariants over many draws
+    shadow g = rand_new(2026)
+    shadow in_range = true
+    shadow saw_lo = false
+    shadow saw_hi = false
+    i = 0
+    while i < 2000 {
+        atom v = rand_int(g, -5, 5)
+        if v < -5 || v > 5 { in_range = false }
+        if v == -5 { saw_lo = true }
+        if v == 5 { saw_hi = true }
+        i += 1
+    }
+    check(c, "rand_int stays in [-5,5] (2000 draws)", in_range)
+    check(c, "rand_int reaches both ends", saw_lo && saw_hi)
+    shadow gf = rand_new(2026)
+    shadow float_ok = true
+    i = 0
+    while i < 1000 {
+        atom f = rand_float(gf)
+        if f < 0.0 || f >= 1.0 { float_ok = false }
+        atom fr = rand_float_range(gf, 10.0, 20.0)
+        if fr < 10.0 || fr >= 20.0 { float_ok = false }
+        i += 1
+    }
+    check(c, "rand_float / rand_float_range bounds (1000 draws)", float_ok)
+    check(c, "rand_chance(0) always false", !rand_chance(g, 0.0) && !rand_chance(g, -1.0))
+    check(c, "rand_chance(1) always true", rand_chance(g, 1.0) && rand_chance(g, 2.0))
+    probe rand_below(g, 0) {
+        diverge Option.Some(v) -> { check(c, "rand_below(0) is None", false) }
+        diverge Option.None -> { check(c, "rand_below(0) is None", true) }
+    }
+    probe rand_below(g, 1) {
+        diverge Option.Some(v) -> { check(c, "rand_below(1) is 0", v == 0) }
+        diverge Option.None -> { check(c, "rand_below(1) is 0", false) }
+    }
+    probe rand_dice(g, 0) {
+        diverge Option.Some(v) -> { check(c, "rand_dice(0) is None", false) }
+        diverge Option.None -> { check(c, "rand_dice(0) is None", true) }
+    }
+
+    // ---- choice / shuffle / sample
+    shadow words: Vec<str> = spawn Vec<str> { }
+    words.push("a"); words.push("b"); words.push("c"); words.push("d")
+    shadow rsh = rand_new(42)
+    atom shuffled = rand_shuffled(rsh, words)
+    check(c, "rand_shuffled seed42 pinned",
+        shuffled.get(0) == "c" && shuffled.get(1) == "a"
+        && shuffled.get(2) == "d" && shuffled.get(3) == "b")
+    check(c, "rand_shuffled leaves input unchanged",
+        words.get(0) == "a" && words.get(1) == "b"
+        && words.get(2) == "c" && words.get(3) == "d")
+    shadow rsm = rand_new(42)
+    atom sample = rand_sample(rsm, words, 2)
+    check(c, "rand_sample takes shuffled prefix",
+        sample.len() == 2 && sample.get(0) == "c" && sample.get(1) == "a")
+    atom sample_all = rand_sample(rsm, words, 99)
+    check(c, "rand_sample count>len yields all", sample_all.len() == 4)
+    atom sample_none = rand_sample(rsm, words, 0)
+    check(c, "rand_sample count<=0 yields empty", sample_none.len() == 0)
+    shadow empty: Vec<str> = spawn Vec<str> { }
+    probe rand_choice(g, empty) {
+        diverge Option.Some(v) -> { check(c, "rand_choice empty is None", false) }
+        diverge Option.None -> { check(c, "rand_choice empty is None", true) }
+    }
+    shadow one: Vec<int> = spawn Vec<int> { }
+    one.push(77)
+    probe rand_choice(g, one) {
+        diverge Option.Some(v) -> { check(c, "rand_choice single element", v == 77) }
+        diverge Option.None -> { check(c, "rand_choice single element", false) }
+    }
+    // Weighted: only index 1 has weight, so it must always win.
+    shadow weights: Vec<int> = spawn Vec<int> { }
+    weights.push(0); weights.push(5); weights.push(0)
+    shadow weighted_ok = true
+    i = 0
+    while i < 100 {
+        probe rand_weighted_index(g, weights) {
+            diverge Option.Some(idx) -> { if idx != 1 { weighted_ok = false } }
+            diverge Option.None -> { weighted_ok = false }
+        }
+        i += 1
+    }
+    check(c, "rand_weighted_index zero weights never win (100 draws)", weighted_ok)
+    shadow zero_weights: Vec<int> = spawn Vec<int> { }
+    zero_weights.push(0); zero_weights.push(0)
+    probe rand_weighted_index(g, zero_weights) {
+        diverge Option.Some(idx) -> { check(c, "rand_weighted_index all-zero is None", false) }
+        diverge Option.None -> { check(c, "rand_weighted_index all-zero is None", true) }
+    }
+
+    // ---- text
+    check(c, "rand_string empty alphabet", rand_string(g, 8, "") == "")
+    check(c, "rand_string zero length", rand_string(g, 0, "abc") == "")
+    check(c, "rand_string single-char alphabet", rand_string(g, 5, "x") == "xxxxx")
+    atom uuid = rand_uuid(g)
+    check(c, "rand_uuid shape",
+        uuid.len() == 36
+        && uuid.slice(8, 9) == "-" && uuid.slice(13, 14) == "-"
+        && uuid.slice(18, 19) == "-" && uuid.slice(23, 24) == "-"
+        && uuid.slice(14, 15) == "4")
+    atom variant = uuid.slice(19, 20)
+    check(c, "rand_uuid variant bits",
+        variant == "8" || variant == "9" || variant == "a" || variant == "b")
+
+    beam f"rand tests: {c.passed} passed, {c.failed} failed"
+    if c.failed > 0 { return 1 }
+    return 0
+}

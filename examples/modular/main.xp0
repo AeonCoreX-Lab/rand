@@ -1,0 +1,24 @@
+// rand modular example -- execution layer (.xp0)
+//
+// Only execution lives here: the entry point, the generator's
+// lifetime, and printing. The game rules are pulses in dice.xh
+// (logic layer); the randomness itself is the package's src/*.xh
+// logic modules. Compile the layers together:
+//
+//     xphage <stdlib...> src/generator.xh src/choice.xh src/text.xh \
+//         src/lib.xh examples/modular/dice.xh examples/modular/main.xp0
+//
+// (tests/run_tests.sh does exactly this. A consumer project instead
+// just writes ~link "rand" and lets XPM stage the files.)
+
+~link "rand"
+
+pulse main() {
+    shadow rng = rand_new_from_str("demo-game")
+    shadow round = 1
+    while round <= 3 {
+        atom total = dice_total(rng, 2, 6)
+        beam f"round {round}: rolled {total} -- {dice_verdict(total)}"
+        round += 1
+    }
+}

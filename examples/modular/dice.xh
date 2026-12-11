@@ -1,0 +1,29 @@
+// rand modular example -- logic layer (.xh)
+//
+// Pure game logic only: no printing, no entry point. The execution
+// layer (main.xp0) owns the generator and the output; these pulses
+// just decide. Because the generator is passed in explicitly, the
+// logic is testable with a fixed seed -- same seed, same game.
+
+~link "rand"
+
+// Roll `count` dice with `sides` faces and return the total.
+// Returns -1 for a nonsensical request (count or sides below 1).
+pulse dice_total(r: mut_ref Rng, count: int, sides: int) -> int {
+    if count < 1 || sides < 1 { return -1 }
+    shadow total = 0
+    shadow i = 0
+    while i < count {
+        total += rand_int(r, 1, sides)
+        i += 1
+    }
+    return total
+}
+
+// The name of a 2d6 outcome, the way a game would narrate it.
+pulse dice_verdict(total: int) -> str {
+    if total <= 3 { return "a fumble" }
+    if total <= 6 { return "a weak roll" }
+    if total <= 9 { return "a solid roll" }
+    return "a critical success"
+}

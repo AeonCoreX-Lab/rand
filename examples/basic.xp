@@ -1,0 +1,27 @@
+// rand -- beginner example (single file, .xp)
+//
+// Everything in one file: link the package, seed a generator, draw
+// values. The seed makes the output identical on every run and
+// every backend -- try changing 42 and watch the whole stream move.
+// This is the .xp on-ramp; when a program grows, the same code
+// splits into .xh logic modules plus a .xp0 execution layer (see
+// modular/).
+
+~link "rand"
+
+pulse main() {
+    shadow rng = rand_new(42)
+    beam f"die rolls: {rand_int(rng, 1, 6)} {rand_int(rng, 1, 6)} {rand_int(rng, 1, 6)}"
+    beam f"coin: {rand_coin(rng)}"
+    beam f"lucky float: {rand_float(rng)}"
+    shadow colours: Vec<str> = spawn Vec<str> { }
+    colours.push("red"); colours.push("green"); colours.push("blue"); colours.push("gold")
+    probe rand_choice(rng, colours) {
+        diverge Option.Some(colour) -> { beam f"chosen colour: {colour}" }
+        diverge Option.None -> { beam "no colours to choose from" }
+    }
+    atom shuffled = rand_shuffled(rng, colours)
+    beam f"shuffled: {shuffled.get(0)} {shuffled.get(1)} {shuffled.get(2)} {shuffled.get(3)}"
+    beam f"fixture id: {rand_uuid(rng)}"
+    beam f"short code: {rand_alphanumeric(rng, 8)}"
+}

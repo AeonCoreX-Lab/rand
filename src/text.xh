@@ -1,0 +1,81 @@
+// rand / text -- random strings and identifiers (logic layer, .xh)
+//
+// Everything here is deterministic from the generator's seed and
+// NOT cryptographic (see generator.xh): fine for test fixtures,
+// placeholder names, game content and non-secret ids; never for
+// tokens or anything an attacker benefits from predicting.
+
+~link "core"
+~link "math"
+~link "string"
+
+// A string of `length` characters, each drawn uniformly from
+// `alphabet` (bytewise -- pass an ASCII alphabet). length <= 0 or an
+// empty alphabet yields "".
+pulse rand_string(r: mut_ref Rng, length: int, alphabet: str) -> str {
+    if length <= 0 || alphabet.len() == 0 { return "" }
+    shadow out = ""
+    shadow i = 0
+    while i < length {
+        atom at = rng_int(r, 0, alphabet.len() - 1)
+        out = out + alphabet.slice(at, at + 1)
+        i += 1
+    }
+    return out
+}
+
+pulse rand_alphanumeric(r: mut_ref Rng, length: int) -> str {
+    return rand_string(r, length,
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
+}
+
+pulse rand_alpha(r: mut_ref Rng, length: int) -> str {
+    return rand_string(r, length,
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
+}
+
+pulse rand_digits(r: mut_ref Rng, length: int) -> str {
+    return rand_string(r, length, "0123456789")
+}
+
+// `digits` lowercase hex digits.
+pulse rand_hex(r: mut_ref Rng, digits: int) -> str {
+    return rand_string(r, digits, "0123456789abcdef")
+}
+
+pulse randx_hex_byte(b: int) -> str {
+    atom hex = "0123456789abcdef"
+    return hex.slice(b / 16, b / 16 + 1) + hex.slice(b % 16, b % 16 + 1)
+}
+
+// A UUID-shaped identifier: 8-4-4-4-12 lowercase hex with the
+// version-4 and variant bits set, so it parses anywhere a UUID is
+// expected. It is NOT a cryptographic UUID -- it is fully determined
+// by the generator's seed, which is the point for fixtures and
+// reproducible ids, and exactly why it must not be used where
+// unguessability matters.
+pulse rand_uuid(r: mut_ref Rng) -> str {
+    shadow bytes: Vec<int> = spawn Vec<int> { }
+    shadow draw = 0
+    while draw < 2 {
+        shadow word = rng_next_u64(r)
+        shadow i = 0
+        while i < 8 {
+            bytes.push(cast(word & 255u64, int))
+            word = word >> 8u64
+            i += 1
+        }
+        draw += 1
+    }
+    // Version 4 (0100) in byte 6, variant 10xx in byte 8.
+    bytes.set(6, (bytes.get(6) & 15) | 64)
+    bytes.set(8, (bytes.get(8) & 63) | 128)
+    shadow out = ""
+    shadow i = 0
+    while i < 16 {
+        if i == 4 || i == 6 || i == 8 || i == 10 { out = out + "-" }
+        out = out + randx_hex_byte(bytes.get(i))
+        i += 1
+    }
+    return out
+}

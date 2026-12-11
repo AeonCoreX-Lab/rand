@@ -1,0 +1,42 @@
+// rand -- seeded randomness for XPhage, beyond the stdlib basics
+//
+//     ~link "rand"
+//
+// The stdlib `math` module provides the generator itself (`Rng`,
+// splitmix64, explicit state) and the primitive draws. This package
+// is the layer programs actually reach for on top of it: choice,
+// shuffle, sample, weighted picks, random strings, UUID-shaped ids,
+// chance rolls -- all deterministic from a seed, all value-checked
+// in tests/.
+//
+//     shadow rng = rand_new(42)
+//     beam rand_int(rng, 1, 6)          // a die roll, same every run
+//     beam rand_uuid(rng)               // reproducible fixture id
+//
+// Layout (tri-modular logic layer): this file is merged last; the
+// modules beside it are
+//   generator.xh -- rand_new / rand_new_from_str, numeric draws
+//   choice.xh    -- rand_choice, rand_shuffled, rand_sample, weighted
+//   text.xh      -- rand_string, rand_alphanumeric, rand_hex, rand_uuid
+// XPM merges every src/*.xh of a package, so consumers get all of it
+// from the single ~link "rand" above. The generator type stays the
+// stdlib `Rng`, so rng_* and rand_* pulses mix on one stream.
+//
+// NOT cryptographic -- see generator.xh. Deterministic-by-seed is a
+// feature for tests, fixtures, games and simulations, and a fatal
+// flaw for secrets. No pulse here is safe for tokens or passwords.
+
+~link "core"
+~link "math"
+
+// A die roll: uniform in [1, sides]. None when sides <= 0.
+pulse rand_dice(r: mut_ref Rng, sides: int) -> Option<int> {
+    if sides <= 0 { return Option.None }
+    return Option.Some(rng_int(r, 1, sides))
+}
+
+// "heads" or "tails", fairly.
+pulse rand_coin(r: mut_ref Rng) -> str {
+    if rng_bool(r) { return "heads" }
+    return "tails"
+}

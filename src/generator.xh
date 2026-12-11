@@ -1,0 +1,95 @@
+// rand / generator -- seeded generator and numeric draws (logic
+// layer, .xh)
+//
+// The generator state is the stdlib math module's `Rng` (splitmix64
+// over one u64): explicit state, no hidden global, same seed -> same
+// sequence on every backend, forever. This package deliberately does
+// not invent a second state type -- a `rand_*` generator IS an `Rng`,
+// so stdlib rng_* pulses and rand_* pulses can be mixed on one
+// stream, and the sequence stays reproducible from the seed alone.
+//
+// NOT cryptographic. splitmix64 is a fast, well-distributed
+// non-crypto generator: anyone who sees outputs can work back to the
+// state. Never use it for tokens, passwords, keys or anything an
+// attacker benefits from predicting. (The stdlib `crypt` module is
+// declared-only in v0.1.0, so XPhage has no CSPRNG yet -- when it
+// lands, security-sensitive code must move to it.)
+
+~link "core"
+~link "math"
+~link "string"
+
+// A generator from an int seed. Negative seeds wrap into the u64
+// state space, so every int is a usable, distinct seed.
+pulse rand_new(seed: int) -> Rng {
+    return rng_new(cast(seed, u64))
+}
+
+// A generator from a full-range u64 seed.
+pulse rand_new_u64(seed: u64) -> Rng {
+    return rng_new(seed)
+}
+
+// A generator seeded deterministically from text (FNV-1a 64 over the
+// bytes): the same string always yields the same stream, which is
+// handy for named worlds/levels/fixtures ("level-3", a username...).
+// It is a hash for seeding, not a password hash.
+pulse rand_new_from_str(seed_text: str) -> Rng {
+    shadow hash: u64 = 14695981039346656037u64
+    shadow i = 0
+    while i < seed_text.len() {
+        hash = hash ^ cast(seed_text.byte_at(i), u64)
+        hash = hash * 1099511628211u64
+        i += 1
+    }
+    return rng_new(hash)
+}
+
+// The next raw 64-bit draw.
+pulse rand_next_u64(r: mut_ref Rng) -> u64 {
+    return rng_next_u64(r)
+}
+
+// Uniform int in [lo, hi], both ends inclusive, unbiased
+// (rejection sampling in the stdlib). Panics when lo > hi, like
+// rng_int -- that is a programming error, not a runtime condition.
+pulse rand_int(r: mut_ref Rng, lo: int, hi: int) -> int {
+    return rng_int(r, lo, hi)
+}
+
+// Uniform int in [0, n). None when n <= 0 instead of panicking, for
+// sizes that come from data (a Vec length, user input).
+pulse rand_below(r: mut_ref Rng, n: int) -> Option<int> {
+    if n <= 0 { return Option.None }
+    return Option.Some(rng_int(r, 0, n - 1))
+}
+
+// Uniform float in [0.0, 1.0).
+pulse rand_float(r: mut_ref Rng) -> float {
+    return rng_float(r)
+}
+
+// Uniform float in [lo, hi). When lo == hi the result is lo; when
+// lo > hi the interval is mirrored (the stdlib formula), so pass
+// lo < hi unless you mean it.
+pulse rand_float_range(r: mut_ref Rng, lo: float, hi: float) -> float {
+    return rng_float_range(r, lo, hi)
+}
+
+pulse rand_bool(r: mut_ref Rng) -> bool {
+    return rng_bool(r)
+}
+
+// True with probability p. p <= 0 is always false and p >= 1 is
+// always true (and neither consumes a draw); in between, one float
+// draw decides.
+pulse rand_chance(r: mut_ref Rng, p: float) -> bool {
+    if p <= 0.0 { return false }
+    if p >= 1.0 { return true }
+    return rng_float(r) < p
+}
+
+// Normal (Gaussian) draw with the given mean and standard deviation.
+pulse rand_gaussian(r: mut_ref Rng, mean: float, std: float) -> float {
+    return rng_gaussian(r, mean, std)
+}
