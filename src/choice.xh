@@ -7,7 +7,6 @@
 // order.
 
 ~link "core"
-~link "math"
 
 // One uniformly chosen element, or None for an empty Vec.
 pulse rand_choice<T>(r: mut_ref Rng, items: ref Vec<T>) -> Option<T> {
