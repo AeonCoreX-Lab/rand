@@ -6,7 +6,6 @@
 // tokens or anything an attacker benefits from predicting.
 
 ~link "core"
-~link "math"
 ~link "string"
 
 // A string of `length` characters, each drawn uniformly from
