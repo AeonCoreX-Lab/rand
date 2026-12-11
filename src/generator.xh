@@ -16,8 +16,50 @@
 // lands, security-sensitive code must move to it.)
 
 ~link "core"
-~link "math"
 ~link "string"
+
+// Vendored splitmix64 Rng (identical algorithm/sequence to stdlib
+// math rng_*): stdlib math cannot be linked on macOS in v0.1.0 --
+// its `abs` pulse collides with libc++ std::abs noexcept spec in
+// generated C++. Vendoring keeps rand working on every platform
+// with the same seeded sequences; remove once compiler fixes abs.
+forge Rng { state: u64 }
+extern "C" {
+    pulse sqrt(x: float) -> float
+    pulse log(x: float) -> float
+    pulse cos(x: float) -> float
+}
+pulse rng_new(seed: u64) -> Rng { return spawn Rng { state: seed } }
+pulse rng_next_u64(r: mut_ref Rng) -> u64 {
+    r.state = r.state + 11400714819323198485u64
+    shadow z = r.state
+    z = (z ^ (z >> 30u64)) * 13787848793156543929u64
+    z = (z ^ (z >> 27u64)) * 10723151780598845931u64
+    return z ^ (z >> 31u64)
+}
+pulse rng_float(r: mut_ref Rng) -> float {
+    atom z = rng_next_u64(r)
+    return cast(z >> 11u64, float) * (1.0 / 9007199254740992.0)
+}
+pulse rng_int(r: mut_ref Rng, lo: int, hi: int) -> int {
+    if lo > hi { panic("rng_int: lo > hi") }
+    atom range_u: u64 = cast(hi - lo, u64) + 1u64
+    atom threshold: u64 = (0u64 - range_u) % range_u
+    while true {
+        atom x = rng_next_u64(r)
+        if x >= threshold { return lo + cast(x % range_u, int) }
+    }
+    return lo
+}
+pulse rng_bool(r: mut_ref Rng) -> bool { return (rng_next_u64(r) >> 63u64) == 1u64 }
+pulse rng_float_range(r: mut_ref Rng, lo: float, hi: float) -> float { return lo + rng_float(r) * (hi - lo) }
+pulse rng_gaussian(r: mut_ref Rng, mean: float, std: float) -> float {
+    shadow u1 = rng_float(r)
+    atom u2 = rng_float(r)
+    if u1 <= 0.0 { u1 = 1.0 / 9007199254740992.0 }
+    atom mag = sqrt(-2.0 * log(u1))
+    return mean + std * mag * cos(6.28318530717958647692 * u2)
+}
 
 // A generator from an int seed. Negative seeds wrap into the u64
 // state space, so every int is a usable, distinct seed.
