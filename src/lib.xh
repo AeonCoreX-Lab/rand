@@ -39,3 +39,17 @@ pulse rand_coin(r: mut_ref Rng) -> str {
     if rng_bool(r) { return "heads" }
     return "tails"
 }
+
+// Inclusive integer draw (alias naming for rand_int).
+pulse rand_between(r: mut_ref Rng, lo: int, hi: int) -> int {
+    return rand_int(r, lo, hi)
+}
+
+// Choice with a fallback for the empty list, never None.
+pulse rand_choice_or<T>(r: mut_ref Rng, items: ref Vec<T>, fallback: T) -> T {
+    probe rand_choice(r, items) {
+        diverge Option.Some(v) -> { return v }
+        diverge Option.None -> { return fallback }
+    }
+    return fallback
+}

@@ -1,6 +1,6 @@
 [package]
 name = "rand"
-version = "0.1.0"
+version = "0.1.1"
 description = "Seeded randomness for XPhage: choice, shuffle, sample, weighted picks, random strings and UUID-shaped ids, deterministic from a seed"
 authors = ["AeonCoreX"]
 license = "AGPL-3.0"
@@ -9,7 +9,7 @@ repository = "https://github.com/AeonCoreX-Lab/rand"
 homepage = "https://github.com/AeonCoreX-Lab/rand"
 keywords = ["random", "rng", "shuffle", "uuid", "games"]
 publisher = "AeonCoreX-Lab"
-xphage_min = "0.1.0"
+xphage_min = "0.1.1"
 
 [lib]
 path = "src/lib.xh"

@@ -170,7 +170,8 @@ pulse main() -> int {
     check(c, "rand_uuid variant bits",
         variant == "8" || variant == "9" || variant == "a" || variant == "b")
 
-    beam f"rand tests: {c.passed} passed, {c.failed} failed"
+    check(c, "rand_between in range", rand_between(g, 1, 1) == 1)
+        beam f"rand tests: {c.passed} passed, {c.failed} failed"
     if c.failed > 0 { return 1 }
     return 0
 }

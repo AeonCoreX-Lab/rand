@@ -54,3 +54,7 @@ sampling return new `Vec`s.
 |---|---|---|
 | `rand_dice` | `(r: mut_ref Rng, sides: int) -> Option<int>` | Uniform in `[1, sides]`; `None` when `sides <= 0`. |
 | `rand_coin` | `(r: mut_ref Rng) -> str` | `"heads"` or `"tails"`, fairly. |
+
+## New in 0.1.1
+
+- `rand_between` — see the source comments in `src/lib.xh` for the exact signature and semantics. Requires XPhage 0.1.1.
